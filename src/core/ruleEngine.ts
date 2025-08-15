@@ -2,8 +2,15 @@ import fs from "fs";
 import { ESLint } from "eslint";
 import { runChecks as solidChecks } from "../rules/solid";
 
-export async function runRules(files: { path: string }[]) {
-  const results: any[] = [];
+interface Result {
+  file: string;
+  line: number;
+  message: string;
+  severity: string;
+}
+
+export async function runRules(files: { path: string }[]): Promise<Result[]> {
+  const results: Result[] = [];
   const cli = new ESLint({ fix: false });
 
   for (const f of files) {

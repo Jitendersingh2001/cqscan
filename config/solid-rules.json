@@ -1,0 +1,42 @@
+{
+  "solid": {
+    "enabled": true,
+    "severity": "warning",
+    "principles": {
+      "singleResponsibility": {
+        "enabled": true,
+        "maxMethodsPerClass": 15,
+        "maxMethodLength": 50,
+        "maxConcernsPerClass": 2
+      },
+      "openClosed": {
+        "enabled": true,
+        "maxSwitchCases": 5,
+        "maxIfElseChains": 4,
+        "maxTypeChecks": 3,
+        "maxDirectInstantiations": 3
+      },
+      "liskovSubstitution": {
+        "enabled": true,
+        "checkInstanceofUsage": true,
+        "checkTypeChecking": true
+      },
+      "interfaceSegregation": {
+        "enabled": true,
+        "maxInterfaceMethods": 10,
+        "checkUnimplementedMethods": true
+      },
+      "dependencyInversion": {
+        "enabled": true,
+        "checkDirectInstantiation": true,
+        "checkHardCodedDependencies": true
+      }
+    }
+  },
+  "thresholds": {
+    "maxFunctionLines": 50,
+    "maxCyclomaticComplexity": 10,
+    "maxClassMethods": 15,
+    "maxParameterCount": 4
+  }
+}
