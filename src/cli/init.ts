@@ -1,35 +1,39 @@
 import fs from "fs";
 import path from "path";
-import { execSync } from "child_process";
+import { GitHookInstaller } from "../hooks/HookInstaller";
+import { configureServices, ServiceLocator } from "../services/ServiceContainer";
+import { LogLevel } from "../common/Logger";
 
 export async function runInit(): Promise<void> {
-  // eslint-disable-next-line no-console
-  console.log("Initializing cqscan...");
+  // Configure logging for initialization
+  configureServices(false, LogLevel.INFO);
+  const logger = ServiceLocator.getLogger();
   
-  const rcPath = path.resolve(process.cwd(), ".cqscanrc.json");
-  if (!fs.existsSync(rcPath)) {
-    const defaultConfig = {
-      rules: {
-        eslint: { enabled: true },
-        solid: { enabled: true }
-      },
-      languages: ["js", "ts"]
-    };
-    fs.writeFileSync(rcPath, JSON.stringify(defaultConfig, null, 2));
-    // eslint-disable-next-line no-console
-    console.log("Created .cqscanrc.json");
-  }
-
+  logger.info("🔧 Initializing CQScan...");
+  
   try {
-    execSync("npm i -D husky", { stdio: "inherit" });
-    execSync("npx husky install", { stdio: "inherit" });
-    execSync(`npx husky add .husky/pre-commit "npx cqscan scan --staged"`, { stdio: "inherit" });
-    // eslint-disable-next-line no-console
-    console.log("Husky pre-commit hook installed");
-  } catch (e: unknown) {
-    const errorMessage = e instanceof Error ? e.message : String(e);
-    // eslint-disable-next-line no-console
-    console.error("Failed to install husky:", errorMessage);
+    // Create default configuration if it doesn't exist
+    const rcPath = path.resolve(process.cwd(), ".cqscanrc.json");
+    if (!fs.existsSync(rcPath)) {
+      const configManager = ServiceLocator.getConfigManager();
+      configManager.createDefaultConfig();
+    } else {
+      logger.info("📋 Configuration file already exists");
+    }
+
+    // Install Git hooks
+    const hookInstaller = new GitHookInstaller();
+    await hookInstaller.installHooks();
+
+    logger.info("✅ CQScan initialization complete!");
+    logger.info("\n📖 Next steps:");
+    logger.info("   • Modify .cqscanrc.json to customize rules");
+    logger.info("   • Run 'cqscan scan' to test manually");
+    logger.info("   • Git hooks will now run automatically on git add/commit");
+    
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    logger.error(`Failed to initialize CQScan: ${errorMessage}`);
     process.exit(1);
   }
 }

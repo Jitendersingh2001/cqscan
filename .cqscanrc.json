@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "eslint": {
+      "enabled": true
+    },
+    "solid": {
+      "enabled": true
+    },
+    "sonar": {
+      "enabled": false
+    }
+  },
+  "languages": [
+    "js",
+    "ts",
+    "jsx",
+    "tsx"
+  ],
+  "output": {
+    "format": "console",
+    "silent": false
+  },
+  "hooks": {
+    "preCommit": true,
+    "postAdd": true
+  }
+}

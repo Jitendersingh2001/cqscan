@@ -17,16 +17,7 @@ import {
   ValidationRule,
   ValidationContext 
 } from '../types/interfaces';
-import { 
-  DefaultLineNumberFinder, 
-  RegexPatternMatcher, 
-  MixedConcernDetector 
-} from '../utils';
-import { 
-  MethodCountRule, 
-  MethodLengthRule, 
-  ConcernCountRule 
-} from '../validation';
+import { IAnalyzerUtilityFactory, AnalyzerUtilityFactoryProvider } from '../factories/AnalyzerUtilityFactory';
 
 /**
  * Configuration for SRP thresholds
@@ -56,20 +47,15 @@ export class SingleResponsibilityAnalyzer implements CodeAnalyzer {
       maxMethodLength: 50,
       maxConcernsPerClass: 2
     },
-    lineNumberFinder: LineNumberFinder = new DefaultLineNumberFinder(),
-    patternMatcher: PatternMatcher = new RegexPatternMatcher(),
-    concernDetector: ConcernDetector = new MixedConcernDetector(),
-    methodCountRule: ValidationRule = new MethodCountRule(),
-    methodLengthRule: ValidationRule = new MethodLengthRule(),
-    concernCountRule: ValidationRule = new ConcernCountRule()
+    utilityFactory: IAnalyzerUtilityFactory = AnalyzerUtilityFactoryProvider.create()
   ) {
     this.config = config;
-    this.lineNumberFinder = lineNumberFinder;
-    this.patternMatcher = patternMatcher;
-    this.concernDetector = concernDetector;
-    this.methodCountRule = methodCountRule;
-    this.methodLengthRule = methodLengthRule;
-    this.concernCountRule = concernCountRule;
+    this.lineNumberFinder = utilityFactory.createLineNumberFinder();
+    this.patternMatcher = utilityFactory.createPatternMatcher();
+    this.concernDetector = utilityFactory.createConcernDetector();
+    this.methodCountRule = utilityFactory.createMethodCountRule();
+    this.methodLengthRule = utilityFactory.createMethodLengthRule();
+    this.concernCountRule = utilityFactory.createConcernCountRule();
   }
 
   analyze(code: string, filePath: string): Issue[] {

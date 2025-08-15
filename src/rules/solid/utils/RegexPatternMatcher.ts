@@ -29,7 +29,7 @@ export class RegexPatternMatcher implements PatternMatcher {
 
   findConstructors(code: string): string[] {
     const matches = Array.from(code.matchAll(CONSTRUCTOR_PATTERN));
-    return matches.map(match => 'constructor').filter(Boolean);
+    return matches.map(() => 'constructor').filter(Boolean);
   }
 
   findInterfaceConstructors(code: string): string[] {

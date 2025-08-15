@@ -1,10 +1,16 @@
 {
   "name": "cqscan",
-  "version": "0.1.0",
-  "description": "Git-hook based code quality scanner",
+  "version": "0.2.0",
+  "description": "Git-hook based code quality scanner with SOLID principles, ESLint, and Sonar rules",
   "bin": {
     "cqscan": "./dist/bin/cqscan.js"
   },
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "files": [
+    "dist/**/*",
+    "config/**/*"
+  ],
   "scripts": {
     "build": "tsc",
     "dev": "ts-node bin/cqscan.ts",
@@ -12,15 +18,45 @@
     "test": "ts-node --esm src/**/*.test.ts",
     "test:watch": "nodemon --exec \"npm test\" --ext ts",
     "lint": "eslint src/**/*.ts",
-    "lint:fix": "eslint src/**/*.ts --fix"
+    "lint:fix": "eslint src/**/*.ts --fix",
+    "prepublishOnly": "npm run build",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "code-quality",
+    "git-hooks",
+    "eslint",
+    "solid-principles",
+    "sonar",
+    "static-analysis",
+    "linting"
+  ],
+  "dependencies": {
+    "eslint": "^9.0.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",
-    "eslint": "^9.0.0",
     "ts-node": "^10.9.1",
     "typescript": "^5.0.0"
   },
-  "type": "commonjs"
+  "peerDependencies": {
+    "sonarjs": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "sonarjs": {
+      "optional": true
+    }
+  },
+  "type": "commonjs",
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/your-username/cqscan.git"
+  },
+  "author": "Your Name",
+  "license": "MIT"
 }

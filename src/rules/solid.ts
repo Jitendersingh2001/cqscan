@@ -18,21 +18,12 @@ import {
   type ISPConfig,
   type DIPConfig
 } from './solid/integrations';
-
-/**
- * Combined configuration for all SOLID principles
- */
-export interface SOLIDConfig {
-  singleResponsibility: SRPConfig;
-  openClosed: OCPConfig;
-  liskovSubstitution: LSPConfig;
-  interfaceSegregation: ISPConfig;
-  dependencyInversion: DIPConfig;
-}
+import { SOLIDIntegrationFactoryProvider, SOLIDConfig } from '../factories/SOLIDIntegrationFactory';
 
 /**
  * Main SOLID principles orchestrator
  * Delegates to individual integration modules following SRP
+ * Uses Dependency Injection to avoid direct instantiation
  */
 export class SOLIDAnalyzer {
   private readonly srpIntegration: SingleResponsibilityIntegration;
@@ -41,12 +32,30 @@ export class SOLIDAnalyzer {
   private readonly ispIntegration: InterfaceSegregationIntegration;
   private readonly dipIntegration: DependencyInversionIntegration;
 
-  constructor(config?: Partial<SOLIDConfig>) {
-    this.srpIntegration = new SingleResponsibilityIntegration(config?.singleResponsibility);
-    this.ocpIntegration = new OpenClosedIntegration(config?.openClosed);
-    this.lspIntegration = new LiskovSubstitutionIntegration(config?.liskovSubstitution);
-    this.ispIntegration = new InterfaceSegregationIntegration(config?.interfaceSegregation);
-    this.dipIntegration = new DependencyInversionIntegration(config?.dependencyInversion);
+  constructor(
+    srpIntegration?: SingleResponsibilityIntegration,
+    ocpIntegration?: OpenClosedIntegration,
+    lspIntegration?: LiskovSubstitutionIntegration,
+    ispIntegration?: InterfaceSegregationIntegration,
+    dipIntegration?: DependencyInversionIntegration
+  ) {
+    // Use provided integrations or create via factory
+    if (srpIntegration && ocpIntegration && lspIntegration && ispIntegration && dipIntegration) {
+      this.srpIntegration = srpIntegration;
+      this.ocpIntegration = ocpIntegration;
+      this.lspIntegration = lspIntegration;
+      this.ispIntegration = ispIntegration;
+      this.dipIntegration = dipIntegration;
+    } else {
+      // Fallback to factory for backward compatibility
+      const factory = SOLIDIntegrationFactoryProvider.create();
+      const integrations = factory.createAllIntegrations();
+      this.srpIntegration = integrations.srpIntegration;
+      this.ocpIntegration = integrations.ocpIntegration;
+      this.lspIntegration = integrations.lspIntegration;
+      this.ispIntegration = integrations.ispIntegration;
+      this.dipIntegration = integrations.dipIntegration;
+    }
   }
 
   /**
@@ -128,9 +137,19 @@ export class SOLIDAnalyzer {
 
 /**
  * Factory function to maintain backwards compatibility
- * Creates and runs the SOLID analyzer with default configuration
+ * Creates and runs the SOLID analyzer with default configuration using factory pattern
  */
 export function runChecks(code: string, filePath: string): Issue[] {
-  const analyzer = new SOLIDAnalyzer();
+  const factory = SOLIDIntegrationFactoryProvider.create();
+  const integrations = factory.createAllIntegrations();
+  
+  const analyzer = new SOLIDAnalyzer(
+    integrations.srpIntegration,
+    integrations.ocpIntegration,
+    integrations.lspIntegration,
+    integrations.ispIntegration,
+    integrations.dipIntegration
+  );
+  
   return analyzer.analyze(code, filePath);
 }

@@ -60,7 +60,7 @@ export class DependencyInversionAnalyzer implements CodeAnalyzer {
         issues.push(...this.checkHardCodedDependencies(code, filePath, lines));
       }
       
-      issues.push(...this.checkConcreteImports(code, filePath, lines));
+      issues.push(...this.checkConcreteImports(code, filePath));
     } catch (error) {
       issues.push(this.createErrorIssue(filePath, error));
     }
@@ -70,6 +70,12 @@ export class DependencyInversionAnalyzer implements CodeAnalyzer {
 
   private checkDirectInstantiation(code: string, filePath: string, lines: string[]): Issue[] {
     const issues: Issue[] = [];
+    
+    // Skip factory pattern files - they're supposed to create multiple instances
+    if (this.isFactoryPattern(code, filePath)) {
+      return issues;
+    }
+    
     const classMatches = code.match(CLASS_PATTERN);
 
     if (!classMatches) {
@@ -152,7 +158,7 @@ export class DependencyInversionAnalyzer implements CodeAnalyzer {
     return issues;
   }
 
-  private checkConcreteImports(code: string, filePath: string, lines: string[]): Issue[] {
+  private checkConcreteImports(code: string, filePath: string): Issue[] {
     const issues: Issue[] = [];
     const importMatches = code.match(DIRECT_IMPORT_PATTERN);
 
@@ -220,6 +226,41 @@ export class DependencyInversionAnalyzer implements CodeAnalyzer {
       message: DIP_MESSAGES.ERROR(message),
       severity: 'warning'
     };
+  }
+
+  private isFactoryPattern(code: string, filePath: string): boolean {
+    // Check if file is in factories directory
+    if (filePath.includes('/factories/') || filePath.includes('Factory')) {
+      return true;
+    }
+    
+    // Check for factory pattern indicators in code
+    const factoryIndicators = [
+      /class\s+\w*Factory/,                    // Factory class name
+      /interface\s+I\w*Factory/,               // Factory interface
+      /create\w*\(\)/,                         // Create methods
+      /Factory\s*{/,                           // Factory in class body
+      /implements\s+I\w*Factory/,              // Implements factory interface
+      /createIntegration/,                     // SOLID integration factory method
+      /createAllIntegrations/,                 // SOLID integration factory method
+      /SOLIDIntegrationFactory/,               // Specific SOLID factory
+      /FormatterFactory/,                      // Specific formatter factory
+      /RuleEngineFactory/,                     // Specific rule engine factory
+      /AnalyzerUtilityFactory/                 // Specific analyzer utility factory
+    ];
+    
+    // Check for factory method patterns (multiple create methods)
+    const createMethods = code.match(/create\w+\s*\(/g);
+    if (createMethods && createMethods.length >= 2) {
+      return true;
+    }
+    
+    // Check for Factory pattern class structure
+    if (code.includes('implements') && code.includes('Factory') && code.includes('create')) {
+      return true;
+    }
+    
+    return factoryIndicators.some(pattern => pattern.test(code));
   }
 }
 

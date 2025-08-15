@@ -3,7 +3,7 @@ const typescriptParser = require('@typescript-eslint/parser');
 
 module.exports = [
   {
-    files: ['src/**/*.ts'],
+    files: ['src/**/*.ts', 'bin/**/*.ts'],
     languageOptions: {
       parser: typescriptParser,
       parserOptions: {

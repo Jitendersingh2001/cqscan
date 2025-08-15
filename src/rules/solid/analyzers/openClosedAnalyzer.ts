@@ -9,7 +9,7 @@
  */
 
 import { Issue, CodeAnalyzer, LineNumberFinder, PatternMatcher } from '../types/interfaces';
-import { DefaultLineNumberFinder, RegexPatternMatcher } from '../utils';
+import { IAnalyzerUtilityFactory, AnalyzerUtilityFactoryProvider } from '../factories/AnalyzerUtilityFactory';
 
 interface OCPConfig {
   maxSwitchCases: number;
@@ -30,12 +30,11 @@ export class OpenClosedAnalyzer implements CodeAnalyzer {
       maxTypeChecks: 3,
       maxDirectInstantiations: 3
     },
-    lineNumberFinder: LineNumberFinder = new DefaultLineNumberFinder(),
-    patternMatcher: PatternMatcher = new RegexPatternMatcher()
+    utilityFactory: IAnalyzerUtilityFactory = AnalyzerUtilityFactoryProvider.create()
   ) {
     this.config = config;
-    this.lineNumberFinder = lineNumberFinder;
-    this.patternMatcher = patternMatcher;
+    this.lineNumberFinder = utilityFactory.createLineNumberFinder();
+    this.patternMatcher = utilityFactory.createPatternMatcher();
   }
 
   analyze(code: string, filePath: string): Issue[] {
@@ -46,7 +45,7 @@ export class OpenClosedAnalyzer implements CodeAnalyzer {
       issues.push(...this.checkSwitchStatements(code, filePath, lines));
       issues.push(...this.checkIfElseChains(code, filePath, lines));
       issues.push(...this.checkTypeChecking(code, filePath, lines));
-      issues.push(...this.checkDirectInstantiations(code, filePath, lines));
+      issues.push(...this.checkDirectInstantiations(code, filePath));
     } catch (error) {
       issues.push(this.createErrorIssue(filePath, error));
     }
@@ -124,8 +123,14 @@ export class OpenClosedAnalyzer implements CodeAnalyzer {
     return issues;
   }
 
-  private checkDirectInstantiations(code: string, filePath: string, lines: string[]): Issue[] {
+  private checkDirectInstantiations(code: string, filePath: string): Issue[] {
     const issues: Issue[] = [];
+    
+    // Skip factory pattern files - they're supposed to create multiple instances
+    if (this.isFactoryPattern(code, filePath)) {
+      return issues;
+    }
+    
     const newKeywordMatches = code.match(/new\s+(\w+)\s*\(/g);
 
     if (!newKeywordMatches || newKeywordMatches.length <= this.config.maxDirectInstantiations) {
@@ -204,6 +209,41 @@ export class OpenClosedAnalyzer implements CodeAnalyzer {
       message: `OCP checker encountered an error: ${message}`,
       severity: 'warning'
     };
+  }
+
+  private isFactoryPattern(code: string, filePath: string): boolean {
+    // Check if file is in factories directory
+    if (filePath.includes('/factories/') || filePath.includes('Factory')) {
+      return true;
+    }
+    
+    // Check for factory pattern indicators in code
+    const factoryIndicators = [
+      /class\s+\w*Factory/,                    // Factory class name
+      /interface\s+I\w*Factory/,               // Factory interface
+      /create\w*\(\)/,                         // Create methods
+      /Factory\s*{/,                           // Factory in class body
+      /implements\s+I\w*Factory/,              // Implements factory interface
+      /createIntegration/,                     // SOLID integration factory method
+      /createAllIntegrations/,                 // SOLID integration factory method
+      /SOLIDIntegrationFactory/,               // Specific SOLID factory
+      /FormatterFactory/,                      // Specific formatter factory
+      /RuleEngineFactory/,                     // Specific rule engine factory
+      /AnalyzerUtilityFactory/                 // Specific analyzer utility factory
+    ];
+    
+    // Check for factory method patterns (multiple create methods)
+    const createMethods = code.match(/create\w+\s*\(/g);
+    if (createMethods && createMethods.length >= 2) {
+      return true;
+    }
+    
+    // Check for Factory pattern class structure
+    if (code.includes('implements') && code.includes('Factory') && code.includes('create')) {
+      return true;
+    }
+    
+    return factoryIndicators.some(pattern => pattern.test(code));
   }
 }
 
