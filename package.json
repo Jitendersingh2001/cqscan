@@ -1,0 +1,20 @@
+{
+  "name": "cqscan",
+  "version": "0.1.0",
+  "description": "Git-hook based code quality scanner",
+  "bin": {
+    "cqscan": "./dist/bin/cqscan.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "ts-node bin/cqscan.ts",
+    "start": "node dist/bin/cqscan.js"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "ts-node": "^10.9.1",
+    "typescript": "^5.0.0",
+    "eslint": "^9.0.0"
+  },
+  "type": "commonjs"
+}
