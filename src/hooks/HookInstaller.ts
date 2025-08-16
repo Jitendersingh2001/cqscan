@@ -3,6 +3,7 @@ import path from "path";
 import { execSync } from "child_process";
 import { ILogger } from "../common/Logger";
 import { Injectable } from "../common/DIContainer";
+import { PlatformUtils } from "../common/PlatformUtils";
 
 export interface IHookInstaller {
   installHooks(): Promise<void>;
@@ -36,68 +37,50 @@ export class GitHookInstaller extends Injectable implements IHookInstaller {
 
   private async installPreCommitHook(): Promise<void> {
     const hookPath = path.join(this.gitHooksPath, "pre-commit");
-    const hookContent = `#!/bin/bash
-# CQScan pre-commit hook
-set -e
-echo "🔍 Running CQScan on staged files..."
-npx cqscan scan --staged --hook-mode
-exit $?
-`;
+    const hookContent = PlatformUtils.createPreCommitHook();
     await this.writeHookFile(hookPath, hookContent);
   }
 
   async installGitWrapper(): Promise<void> {
     try {
       // Try to install in system-wide location first (/usr/local/bin)
-      // This works for all users and terminals without PATH modifications
-      const systemBinPath = "/usr/local/bin/git-cqscan-wrapper";
-      const userBinPath = path.join(process.env.HOME || "", ".local", "bin", "git-cqscan-wrapper");
+      // Use cross-platform paths and commands
+      const platformPaths = PlatformUtils.getPlatformPaths();
+      const realGitPath = PlatformUtils.findGitExecutable();
       
-      // Find the real git executable
-      const realGitPath = execSync("which git", { encoding: "utf8" }).trim();
+      const wrapperScript = PlatformUtils.createGitWrapperScript(realGitPath);
+      const wrapperFileName = PlatformUtils.isWindows() ? "git-cqscan-wrapper.bat" : "git-cqscan-wrapper";
       
-      const wrapperContent = `#!/bin/bash
-# CQScan git wrapper - intercepts 'git add' commands
-REAL_GIT="${realGitPath}"
-
-# Check if this is a git add command
-if [[ "$1" == "add" ]]; then
-    echo "🔍 Running CQScan on added files..."
-    
-    # Run the real git add first
-    "$REAL_GIT" "$@"
-    
-    # If git add succeeded and we're in a git repo with CQScan, scan staged files
-    if [[ $? -eq 0 ]] && "$REAL_GIT" rev-parse --git-dir &>/dev/null; then
-        # Check if this repo has CQScan installed (has .cqscanrc.json or package.json with cqscan)
-        if [[ -f ".cqscanrc.json" ]] || (command -v npx &>/dev/null && npx cqscan --version &>/dev/null 2>&1); then
-            npx cqscan scan --staged --hook-mode 2>/dev/null || true
-        fi
-    fi
-else
-    # Pass through all other git commands to real git
-    "$REAL_GIT" "$@"
-fi
-`;
-
+      const systemBinPath = path.join(platformPaths.systemBin, wrapperFileName);
+      const userBinPath = path.join(platformPaths.userBin, wrapperFileName);
+      
       let wrapperPath = "";
       let needsPathSetup = false;
 
       // Try system-wide installation first
       try {
-        fs.writeFileSync(systemBinPath, wrapperContent, { mode: 0o755 });
+        if (!fs.existsSync(platformPaths.systemBin)) {
+          fs.mkdirSync(platformPaths.systemBin, { recursive: true });
+        }
+        fs.writeFileSync(systemBinPath, wrapperScript);
+        if (!PlatformUtils.isWindows()) {
+          fs.chmodSync(systemBinPath, 0o755);
+        }
         wrapperPath = systemBinPath;
-        this.logger.info("✅ Git wrapper installed system-wide at /usr/local/bin/git-cqscan-wrapper");
+        this.logger.info(`✅ Git wrapper installed system-wide at ${systemBinPath}`);
       } catch {
         // Fall back to user-local installation
         const userBinDir = path.dirname(userBinPath);
         if (!fs.existsSync(userBinDir)) {
           fs.mkdirSync(userBinDir, { recursive: true });
         }
-        fs.writeFileSync(userBinPath, wrapperContent, { mode: 0o755 });
+        fs.writeFileSync(userBinPath, wrapperScript);
+        if (!PlatformUtils.isWindows()) {
+          fs.chmodSync(userBinPath, 0o755);
+        }
         wrapperPath = userBinPath;
         needsPathSetup = true;
-        this.logger.info("✅ Git wrapper installed at ~/.local/bin/git-cqscan-wrapper");
+        this.logger.info(`✅ Git wrapper installed at ${userBinPath}`);
       }
 
       // Create global git alias that uses the wrapper
@@ -107,12 +90,12 @@ fi
         this.logger.info("🔍 'git add' will now automatically trigger CQScan in all terminals!");
         
         if (needsPathSetup) {
-          this.logger.info("💡 Alternative: Add ~/.local/bin to your PATH for even better integration");
+          this.logger.info(`💡 Alternative: Add ${platformPaths.userBin} to your PATH for even better integration`);
         }
       } catch (error) {
         this.logger.warn(`Could not set global git alias: ${error}`);
         if (needsPathSetup) {
-          this.logger.info("🔧 Please add ~/.local/bin to your PATH and restart terminals");
+          this.logger.info(`🔧 Please add ${platformPaths.userBin} to your PATH and restart terminals`);
         }
       }
       
@@ -174,14 +157,16 @@ fi
     }
 
     // Remove git wrapper scripts from both locations
-    const systemBinPath = "/usr/local/bin/git-cqscan-wrapper";
-    const userBinPath = path.join(process.env.HOME || "", ".local", "bin", "git-cqscan-wrapper");
+    const platformPaths = PlatformUtils.getPlatformPaths();
+    const wrapperFileName = PlatformUtils.isWindows() ? "git-cqscan-wrapper.bat" : "git-cqscan-wrapper";
+    const systemBinPath = path.join(platformPaths.systemBin, wrapperFileName);
+    const userBinPath = path.join(platformPaths.userBin, wrapperFileName);
     
     // Remove from system location
     if (fs.existsSync(systemBinPath)) {
       try {
         fs.unlinkSync(systemBinPath);
-        this.logger.info("✅ Removed system-wide git wrapper from /usr/local/bin");
+        this.logger.info(`✅ Removed system-wide git wrapper from ${platformPaths.systemBin}`);
       } catch (error) {
         this.logger.warn(`Could not remove system wrapper: ${error}`);
       }
@@ -190,7 +175,7 @@ fi
     // Remove from user location
     if (fs.existsSync(userBinPath)) {
       fs.unlinkSync(userBinPath);
-      this.logger.info("✅ Removed user git wrapper from ~/.local/bin");
+      this.logger.info(`✅ Removed user git wrapper from ${platformPaths.userBin}`);
     }
     
     // Remove global git alias
